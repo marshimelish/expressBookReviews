@@ -1,94 +1,99 @@
-const express = require('express');
-const jwt = require('jsonwebtoken');
-let books = require("./booksdb.js");
-const regd_users = express.Router();
-
 let users = [];
 
-const isValid = (username)=>{
-  let userswithsamename = users.filter((user)=>{
-    return user.username === username
-  });
-  if(userswithsamename.length > 0){
-    return true;
-  } else {
-    return false;
-  }
+const isValid = (username)=>{ //returns boolean
+//write code to check is the username is valid
 }
 
-const authenticatedUser = (username,password)=>{
-  let validusers = users.filter((user)=>{
-    return (user.username === username && user.password === password)
-  });
-  if(validusers.length > 0){
-    return true;
-  } else {
-    return false;
-  }
+const authenticatedUser = (username,password)=>{ //returns boolean
+//write code to check if username and password match the one we have in records.
 }
 
 //only registered users can login
 regd_users.post("/login", (req,res) => {
-  const username = req.body.username;
-  const password = req.body.password;
+  //Write your code here
+  return res.status(300).json({message: "Yet to be implemented"});
+// Check if username is valid (not already taken)
+const isValid = (username) => {
+    return !users.some(user => user.username === username);
+};
 
-  if (!username || !password) {
-      return res.status(400).json({message: "Username and password are required"});
-  }
+// Check if username/password match a registered user
+const authenticatedUser = (username, password) => {
+    return users.some(user => user.username === username && user.password === password);
+};
 
-  if (authenticatedUser(username,password)) {
-    // The token carries the username only, never the password
-    let accessToken = jwt.sign({
-      username
-    }, process.env.JWT_SECRET || 'access', { expiresIn: 60 * 60 });
+// Login route for registered users
+regd_users.post("/login", (req, res) => {
+    const { username, password } = req.body;
 
-    req.session.authorization = {
-      accessToken,username
+    if (!username || !password) {
+        return res.status(400).json({ message: "Username and password required" });
     }
-    return res.status(200).send("User successfully logged in");
-  } else {
-    return res.status(401).json({message: "Invalid Login. Check username and password"});
-  }
+
+    if (!authenticatedUser(username, password)) {
+        return res.status(401).json({ message: "Invalid username or password" });
+    }
+
+    // Save username in session
+    req.session.username = username;
+
+    // Generate JWT (optional, mainly for practice)
+    const token = jwt.sign({ username: username }, "access_secret_key", { expiresIn: "1h" });
+
+    return res.status(200).json({ message: "Login successful", token });
 });
 
-// Add or modify a book review
+// Add a book review
+// Add or update a book review
 regd_users.put("/auth/review/:isbn", (req, res) => {
-  const isbn = req.params.isbn;
-  const review = req.query.review;
-  const username = req.session.authorization.username;
+  //Write your code here
+  return res.status(300).json({message: "Yet to be implemented"});
+    const isbn = req.params.isbn;
+    const username = req.session.username;
+    const review = req.query.review;
 
-  if (books[isbn]) {
-    let book = books[isbn];
-    book.reviews[username] = review;
-    return res.status(200).send("The review for the book with ISBN " + isbn + " has been added/updated.");
-  }
-  else{
-    return res.status(404).json({message: "Book with ISBN " + isbn + " not found."});
-  }
+    if (!username) {
+        return res.status(401).json({ message: "You must be logged in to post a review" });
+    }
+
+    if (!books[isbn]) {
+        return res.status(404).json({ message: `Book with ISBN ${isbn} not found` });
+    }
+
+    // Initialize reviews object if it doesn't exist
+    if (!books[isbn].reviews) {
+        books[isbn].reviews = {};
+    }
+
+    // Add or update review for this user
+    books[isbn].reviews[username] = review;
+
+    return res.status(200).json({
+        message: `Review for ISBN ${isbn} by ${username} added/updated successfully`,
+        reviews: books[isbn].reviews
+    });
 });
 
-// Delete a book review
+// Delete a review by the logged-in user
 regd_users.delete("/auth/review/:isbn", (req, res) => {
     const isbn = req.params.isbn;
-    const username = req.session.authorization.username;
-    if (books[isbn]) {
-        let book = books[isbn];
-        // Check if a review from this user exists for this book
-        if(book.reviews[username]){
-            // Delete the user's review
-            delete book.reviews[username];
-            return res.status(200).send("Review for the ISBN " + isbn + " posted by the user " + username + " deleted.");
-        }
-        else{
-            return res.status(404).json({message: "Review by user " + username + " not found for this book."});
-        }
+    const username = req.session.username;
+
+    if (!username) {
+        return res.status(401).json({ message: "You must be logged in to delete a review" });
     }
-    else{
-        return res.status(404).json({message: "Book with ISBN " + isbn + " not found."});
+
+    if (!books[isbn] || !books[isbn].reviews || !books[isbn].reviews[username]) {
+        return res.status(404).json({ message: `No review found for ISBN ${isbn} by user ${username}` });
     }
+
+    // Delete the review
+    delete books[isbn].reviews[username];
+
+    return res.status(200).json({
+        message: `Review for ISBN ${isbn} by ${username} deleted successfully`,
+        reviews: books[isbn].reviews
+    });
 });
 
-
 module.exports.authenticated = regd_users;
-module.exports.isValid = isValid;
-module.exports.users = users;
